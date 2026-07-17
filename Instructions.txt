@@ -1,0 +1,10 @@
+unzip pantry-chef.zip && cd pantry-chef
+npm install
+cp .env.example .env   # add your real ANTHROPIC_API_KEY
+npx netlify-cli dev    # or: npm install -g netlify-cli first
+
+
+-------------------------------------------------
+Hand this whole folder to Claude Code next — it can run the dev server live, 
+let you click through it, fix anything that doesn't look right, 
+and run netlify deploy when you're happy with it.

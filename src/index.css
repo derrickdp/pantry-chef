@@ -1,0 +1,80 @@
+:root {
+  /* Color: a kitchen-notebook palette — deep bottle-green ink, warm oat
+     paper, and a mustard accent (deliberately not the cream+terracotta
+     combo that most AI-generated food UIs default to). */
+  --color-ink: #1F2A1F;
+  --color-paper: #F2EEE1;
+  --color-paper-raised: #FFFFFF;
+  --color-paper-alt: #E8E1CC;
+  --color-accent: #C68A1F;
+  --color-accent-dark: #9C6D16;
+  --color-sage: #4B6B4E;
+  --color-sage-light: #E1E9DE;
+  --color-rust: #A8481F;
+  --color-rust-light: #F2E1D6;
+  --color-border: #D9D0B8;
+  --color-muted: #6B6858;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --radius: 10px;
+  --shadow-card: 0 1px 2px rgba(31, 42, 31, 0.06), 0 8px 24px rgba(31, 42, 31, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  color: var(--color-ink);
+}
+
+p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font-family: var(--font-body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
