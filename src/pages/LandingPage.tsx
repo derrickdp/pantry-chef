@@ -13,7 +13,7 @@ const STEPS = [
   },
   {
     title: "Cook and enjoy",
-    body: "Follow clear, step-by-step instructions with a chef's tip on each recipe to help it come out right.",
+    body: "Follow clear, step-by-step instructions with a chef's tip on each recipe to help it come out right. Save your favorites to cook again later.",
   },
 ];
 
@@ -33,6 +33,10 @@ const FEATURES = [
   {
     title: "Clear, no-fluff instructions",
     body: "Numbered steps and a practical tip — nothing to scroll past to get to the recipe.",
+  },
+  {
+    title: "Save your favorites",
+    body: "Sign in with Google and hit Save on any recipe — it's waiting for you next time, searchable by title or ingredient.",
   },
 ];
 

@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import type { Recipe, RecipeResponse } from "../types";
 import { useGenerateRecipes } from "../hooks/useGenerateRecipes";
+import { useAuth } from "../hooks/useAuth";
+import { useSavedRecipes } from "../hooks/useSavedRecipes";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
-import { Badge } from "../components/ui/Badge";
 import { Skeleton } from "../components/ui/Skeleton";
 import {
   Select,
@@ -11,13 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/Select";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "../components/ui/Accordion";
 import { Spinner } from "../components/ui/Spinner";
+import { RecipeCard } from "../components/RecipeCard";
 import styles from "./RecipesPage.module.css";
 
 const QUICK_CATEGORIES: Record<string, string[]> = {
@@ -26,18 +23,101 @@ const QUICK_CATEGORIES: Record<string, string[]> = {
   Vegetables: ["Tomatoes", "Spinach", "Bell Peppers", "Broccoli", "Potatoes"],
 };
 
+const PENDING_SAVE_KEY = "pc_pending_save";
+
+interface PendingSave {
+  ingredients: string[];
+  dietaryPreferences: string;
+  servings: string;
+  data: RecipeResponse;
+  pendingSaveTitle: string;
+}
+
 export default function RecipesPage() {
   const [ingredients, setIngredients] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [dietaryPreferences, setDietaryPreferences] = useState<string>("_empty");
   const [servings, setServings] = useState<string>("2");
   const [notice, setNotice] = useState<string | null>(null);
+  const [savedTitles, setSavedTitles] = useState<Set<string>>(new Set());
+  const [savingTitle, setSavingTitle] = useState<string | null>(null);
+  const [pendingResumeTitle, setPendingResumeTitle] = useState<string | null>(null);
 
-  const { mutate, data, isPending } = useGenerateRecipes({
+  const { user, loading: authLoading, signInWithGoogle } = useAuth();
+  const { saveRecipe } = useSavedRecipes();
+
+  const { mutate, data, setData, isPending } = useGenerateRecipes({
     onError: (error) => {
       setNotice(error instanceof Error ? error.message : "Something went wrong.");
     },
   });
+
+  // Resume state stashed before a Save-triggered Google redirect (see handleSave).
+  useEffect(() => {
+    const raw = sessionStorage.getItem(PENDING_SAVE_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(PENDING_SAVE_KEY);
+    try {
+      const pending = JSON.parse(raw) as PendingSave;
+      setIngredients(pending.ingredients);
+      setDietaryPreferences(pending.dietaryPreferences);
+      setServings(pending.servings);
+      setData(pending.data);
+      setPendingResumeTitle(pending.pendingSaveTitle);
+    } catch {
+      // Malformed/expired stash — ignore.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Once auth resolves after a redirect, finish the save the user asked for.
+  useEffect(() => {
+    if (!pendingResumeTitle || authLoading) return;
+    if (!user) {
+      setPendingResumeTitle(null);
+      return;
+    }
+    const recipe = data?.recipes.find((r) => r.title === pendingResumeTitle);
+    if (!recipe) {
+      setPendingResumeTitle(null);
+      return;
+    }
+    setPendingResumeTitle(null);
+    void handleSave(recipe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingResumeTitle, authLoading, user, data]);
+
+  const handleSave = async (recipe: Recipe) => {
+    if (!user) {
+      const pending: PendingSave = {
+        ingredients,
+        dietaryPreferences,
+        servings,
+        data: data!,
+        pendingSaveTitle: recipe.title,
+      };
+      sessionStorage.setItem(PENDING_SAVE_KEY, JSON.stringify(pending));
+      try {
+        await signInWithGoogle();
+      } catch (err) {
+        sessionStorage.removeItem(PENDING_SAVE_KEY);
+        setNotice(err instanceof Error ? err.message : "Failed to sign in.");
+      }
+      return;
+    }
+
+    setSavingTitle(recipe.title);
+    try {
+      await saveRecipe(recipe, {
+        dietaryPreferences: dietaryPreferences !== "_empty" ? dietaryPreferences : undefined,
+      });
+      setSavedTitles((prev) => new Set(prev).add(recipe.title));
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to save recipe.");
+    } finally {
+      setSavingTitle(null);
+    }
+  };
 
   const handleAddIngredient = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -230,62 +310,33 @@ export default function RecipesPage() {
               <p className={styles.listDesc}>Three options tailored to your pantry.</p>
             </div>
 
-            {data.recipes.map((recipe) => (
-              <div key={recipe.title} className={styles.recipeCard}>
-                <div className={styles.recipeHeader}>
-                  <h3 className={styles.recipeTitle}>{recipe.title}</h3>
-                  <div className={styles.recipeMeta}>
-                    <Badge variant="outline">{recipe.prepTime} prep</Badge>
-                    <Badge variant="outline">{recipe.cookTime} cook</Badge>
-                    <Badge variant="secondary">{recipe.difficulty}</Badge>
-                    <Badge variant="outline">{recipe.servings} servings</Badge>
-                  </div>
-                </div>
-
-                <p className={styles.recipeDesc}>{recipe.description}</p>
-
-                <div className={styles.ingredientsBox}>
-                  <h4 className={styles.boxTitle}>Ingredients</h4>
-                  <ul className={styles.ingredientList}>
-                    {recipe.ingredients.map((ing, i) => (
-                      <li key={i} className={styles.ingredientRow}>
-                        <span className={ing.inPantry ? styles.ingIconPantry : styles.ingIconBuy}>
-                          {ing.inPantry ? "✓" : "🛒"}
-                        </span>
-                        <span className={styles.ingAmount}>{ing.amount}</span>
-                        <span className={ing.inPantry ? styles.ingName : `${styles.ingName} ${styles.ingMissingText}`}>
-                          {ing.name}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className={styles.instructionsBox}>
-                  <Accordion type="single" collapsible>
-                    <AccordionItem value="instructions">
-                      <AccordionTrigger>View Step-by-Step Instructions</AccordionTrigger>
-                      <AccordionContent>
-                        <ol className={styles.instructionList}>
-                          {recipe.instructions.map((step, i) => (
-                            <li key={i} className={styles.instructionStep}>
-                              <span className={styles.stepNum}>{i + 1}</span>
-                              <span>{step}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
-                </div>
-
-                {recipe.tips && (
-                  <div className={styles.chefTip}>
-                    <strong>Chef's tip:</strong> {recipe.tips}
-                  </div>
-                )}
-              </div>
-            ))}
+            {data.recipes.map((recipe) => {
+              const isSaved = savedTitles.has(recipe.title);
+              const isSaving = savingTitle === recipe.title;
+              return (
+                <RecipeCard
+                  key={recipe.title}
+                  recipe={recipe}
+                  actions={
+                    <Button
+                      variant={isSaved ? "outline" : "primary"}
+                      disabled={isSaved || isSaving}
+                      onClick={() => handleSave(recipe)}
+                    >
+                      {isSaving ? (
+                        <>
+                          <Spinner size="sm" /> Saving...
+                        </>
+                      ) : isSaved ? (
+                        "Saved ✓"
+                      ) : (
+                        "Save"
+                      )}
+                    </Button>
+                  }
+                />
+              );
+            })}
           </div>
         )}
       </main>

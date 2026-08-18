@@ -1,9 +1,13 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import { Button } from "./ui/Button";
 import styles from "./SiteLayout.module.css";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
+  const { user, loading, signInWithGoogle, signOut } = useAuth();
+
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
@@ -27,14 +31,51 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             Pantry Chef <span className={styles.brandAuthor}>by Derrick D Patton</span>
           </span>
         </Link>
-        <nav className={styles.nav}>
-          <Link
-            to="/recipes"
-            className={location.pathname === "/recipes" ? styles.navActive : styles.navLink}
-          >
-            Start Cooking
-          </Link>
-        </nav>
+        <div className={styles.headerRight}>
+          <nav className={styles.nav}>
+            <Link
+              to="/recipes"
+              className={location.pathname === "/recipes" ? styles.navActive : styles.navLink}
+            >
+              Start Cooking
+            </Link>
+            <Link
+              to="/saved"
+              className={location.pathname === "/saved" ? styles.navActive : styles.navLink}
+            >
+              Saved Recipes
+            </Link>
+          </nav>
+          {!loading && (
+            <div className={styles.authControl}>
+              {user ? (
+                <>
+                  {user.user_metadata?.avatar_url ? (
+                    <img
+                      src={user.user_metadata.avatar_url}
+                      alt=""
+                      className={styles.avatar}
+                    />
+                  ) : (
+                    <span className={styles.avatarFallback}>
+                      {(user.user_metadata?.full_name ?? user.email ?? "?").charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <span className={styles.userName}>
+                    {user.user_metadata?.full_name ?? user.email}
+                  </span>
+                  <Button variant="ghost" size="md" onClick={() => signOut()}>
+                    Sign out
+                  </Button>
+                </>
+              ) : (
+                <Button variant="outline" size="md" onClick={() => signInWithGoogle()}>
+                  Sign in with Google
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       </header>
       <main>{children}</main>
       <footer className={styles.footer}>

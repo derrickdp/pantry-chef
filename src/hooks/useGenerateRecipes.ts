@@ -42,5 +42,5 @@ export function useGenerateRecipes(options: UseGenerateRecipesOptions = {}) {
     [options]
   );
 
-  return { mutate, data, isPending, error };
+  return { mutate, data, setData, isPending, error };
 }
